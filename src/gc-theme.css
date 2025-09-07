@@ -1,0 +1,117 @@
+/* src/gc-theme.css */
+
+/* ---- Panel container ---- */
+.panel {
+  position: fixed; right: 24px; top: 24px; bottom: 24px; width: min(820px, 96vw);
+  background: rgba(8,10,16,0.88); border: 1px solid rgba(255,255,255,0.1);
+  color: #eef4ff; font-family: system-ui, Arial; border-radius: 16px;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.35); padding: 0 18px 16px;
+  overflow: auto; z-index: 1; opacity: 1; transform: none; pointer-events: auto;
+}
+
+/* ---- GC header ---- */
+.gc-head {
+  position: sticky; top: 0; background: rgba(8,10,16,0.95);
+  padding: 14px 6px 10px; margin: 0 -18px 12px; border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+.gc-grid {
+  position: relative; margin: 6px 12px 0; padding: 14px 12px 10px;
+  background:
+    repeating-linear-gradient(0deg, rgba(255,255,255,0.06) 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(90deg, rgba(255,255,255,0.06) 0 1px, transparent 1px 28px),
+    radial-gradient(ellipse at center, rgba(100,160,190,0.14), rgba(8,10,16,0.8) 60%);
+  border-radius: 8px;
+}
+.gc-title {
+  font-size: 32px; letter-spacing: .08em; text-transform: uppercase;
+  color: #baff51;
+  text-shadow:
+    -2px -2px 0 #5da52b,  0 -2px 0 #5da52b,  2px -2px 0 #5da52b,
+    -2px  0   0 #5da52b,                    2px  0   0 #5da52b,
+    -2px  2px 0 #5da52b,  0  2px 0 #5da52b,  2px  2px 0 #5da52b;
+  transform: scaleY(1.05);
+}
+.gc-sub { color:#3cdfc6; margin-top: 4px; font-weight:600; }
+
+/* ---- Content area ---- */
+.gc-body { padding: 8px 4px 12px; }
+.gc-section {
+  margin: 12px 0; padding: 12px; border-radius: 10px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.08);
+}
+
+/* ---- Controls (inputs/buttons) ---- */
+.gc-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.gc-label { font-size: 12px; opacity: .85; margin-bottom: 4px; display: block; }
+
+.gc-input, .gc-select, .gc-button {
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.14);
+  color: #eef4ff;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.gc-button {
+  cursor: pointer; user-select: none;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+}
+.gc-button--primary {
+  background: radial-gradient(circle at 35% 35%, #caffd3 0%, #86f0a0 30%, #2ad66d 60%, #0bb34e 100%);
+  color: #051e0b; font-weight: 800; text-shadow: 0 1px 0 rgba(255,255,255,0.6);
+  border-color: rgba(0,0,0,0.25);
+}
+
+/* ---- Pills / chips ---- */
+.gc-chip {
+  display: inline-block; padding: 6px 10px; border-radius: 999px; font-size: 12px;
+  background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18);
+  margin: 4px 6px 0 0;
+}
+.gc-chip--active { background: #000; color: #fff; }
+
+/* ---- Lists ---- */
+.gc-list { margin: 6px 0 0 18px; }
+.gc-list li { margin: 4px 0; }
+
+/* ---- Keyboard box ---- */
+.kb-wrap { margin-top: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.08); overflow: hidden; }
+.kb-title { font-weight: 600; margin-bottom: 6px; }
+
+/* Small utility */
+.mt-6 { margin-top: 16px; }
+.flex { display: flex; gap: 8px; align-items: center; }
+.space-between { display: flex; align-items: center; justify-content: space-between; }
+
+
+/* Fullscreen panel, always on */
+.panel--fullscreen {
+  position: fixed;
+  inset: 0;               /* fill viewport */
+  width: 100vw;
+  height: 100vh;
+  border-radius: 0;
+  padding: 0 18px 16px;
+  z-index: 9999;
+}
+
+/* Back button (matches your GC vibe) */
+.back-link {
+  text-decoration: none;
+}
+.back-btn {
+  background: radial-gradient(circle at 35% 35%, #ffd1d6 0%, #ff8a98 30%, #e1475e 60%, #b3132a 100%);
+  color: #2a0408;
+  font-weight: 900;
+  border: 1px solid rgba(0,0,0,0.35);
+  text-shadow: 0 1px 0 rgba(255,255,255,0.6);
+  box-shadow:
+    inset 0 2px 4px rgba(255,255,255,0.5),
+    inset 0 -6px 10px rgba(0,0,0,0.35),
+    0 8px 24px rgba(0,0,0,0.35);
+  border-radius: 999px;
+  padding: 15px 17px;
+  cursor: pointer;
+  margin: 20px; 
+}

@@ -36,30 +36,76 @@ camera.add(listener);
 const bgMusic = new THREE.Audio(listener);
 const audioLoader = new THREE.AudioLoader();
 
-audioLoader.load('/sounds/Getting Glitchy.mp3', (buffer) => {
+// 1) initial state from storage (default: NOT muted)
+let muted = localStorage.getItem("muteMusic") === "true";
+let audioPrimed = false;
+let bufferLoaded = false;
+let wantPlay = false; // user primed & we want to play once ready
+
+function applyVolume() {
+  bgMusic.setVolume(muted ? 0 : 0.35);
+}
+
+// load the file
+audioLoader.load("/sounds/Getting Glitchy.mp3", (buffer) => {
   bgMusic.setBuffer(buffer);
   bgMusic.setLoop(true);
-  bgMusic.setVolume(0.35);
-  if (audioPrimed && !bgMusic.isPlaying) bgMusic.play();
+  bufferLoaded = true;
+  applyVolume();
+
+  // if user already primed and we aren't muted, start now
+  if (audioPrimed && !muted && !bgMusic.isPlaying) {
+    bgMusic.play();
+  }
 });
 
-let audioPrimed = false;
+// prime on first user gesture (browser requirement)
 function primeAudio() {
   if (audioPrimed) return;
   audioPrimed = true;
+  wantPlay = true;                // remember user intent to hear music
   listener.context.resume?.();
-  if (bgMusic.buffer && !bgMusic.isPlaying) bgMusic.play();
-}
-window.addEventListener('pointerdown', primeAudio, { once: true });
-window.addEventListener('keydown', primeAudio, { once: true });
 
-let muted = false;
-window.addEventListener('keydown', (e) => {
-  if (e.key.toLowerCase() === 'm') {
+  if (bufferLoaded && !muted && !bgMusic.isPlaying) {
+    bgMusic.play();
+  }
+}
+window.addEventListener("pointerdown", primeAudio, { once: true });
+window.addEventListener("keydown", primeAudio, { once: true });
+
+// 'm' manual mute toggle (also write storage so other tabs/pages stay in sync)
+window.addEventListener("keydown", (e) => {
+  if (e.key.toLowerCase() === "m") {
     muted = !muted;
-    bgMusic.setVolume(muted ? 0 : 0.35);
+    localStorage.setItem("muteMusic", muted ? "true" : "false");
+    applyVolume();
+
+    if (!muted && audioPrimed && bufferLoaded && !bgMusic.isPlaying) {
+      bgMusic.play();
+    }
   }
 });
+
+// 3) react to changes from chords.html (or other tabs)
+window.addEventListener("storage", (e) => {
+  if (e.key !== "muteMusic") return;
+  muted = localStorage.getItem("muteMusic") === "true";
+  applyVolume();
+
+  // if unmuted and we *want* music, start it
+  if (!muted && audioPrimed && bufferLoaded && !bgMusic.isPlaying) {
+    bgMusic.play();
+  }
+});
+
+// optional: if you want music ON by default whenever home loads
+// and the user hasn't explicitly muted it elsewhere, clear the flag:
+if (localStorage.getItem("muteMusic") == null) {
+  localStorage.setItem("muteMusic", "false");
+  muted = false;
+  applyVolume();
+}
+
 
 /* ============================================================
    UI SFX (A/B + Back)
@@ -574,23 +620,38 @@ function buildGcAboutScreen() {
           <ul>
             <li>Pivoted from healthcare to computer science after seeing how the EPIC medical software helped streamline patient care.</li>
             <li>I’ve pursued hands-on experience through internships and freelance projects.</li>
-            <li>I'm graduating this December and looking for a full-time software engineering role where I can apply my backend and web development skills, keep learning, and collaborate with a team.</li>
+            <li>I'm graduating this December and looking for a full-time software engineering role where I can apply my web development and backend skills, keep learning, and collaborate with a team.</li>
           </ul>
         </div>
 
         <div class="gc-job">
           <div class="title">What I’m Looking For</div>
           <ul>
-            <li>Full-time SWE role where I can work across backend + web UX and deployment.</li>
+            <li>Full-time Software Engineering role (full-stack) working across backend, web UX, data, and deployment.</li>
+            <li>Experience designing and scaling data-driven systems and user-focused applications.</li>
+            <li>Opportunities to build creative tools at the intersection of music, audio, and technology.</li>
+            <li>A collaborative team where I can combine my computer science skills with my passion for Ableton Live, sound design, and music production.</li>
+          </ul>
+        </div>
+
+        <div class="gc-job">
+          <div class="title">Skills</div>
+          <ul>
+            <li><strong>Languages:</strong> Python, C++, Java, JavaScript, HTML, CSS, SQL</li>
+            <li><strong>Frameworks & Libraries:</strong> Django, Tailwind, Unity</li>
+            <li><strong>Cloud & Deployment:</strong> AWS (ECS, ECR, EC2), Vercel, Docker, cPanel, GoDaddy</li>
+            <li><strong>Data & Visualization:</strong> Snowflake, DBeaver, Power BI</li>
+            <li><strong>Tools & Workflow:</strong> GitHub, Linux, CI/CD pipelines, Agile development</li>
+            <li><strong>Creative & Audio:</strong> Ableton Live, Sound Design, Reading and working through The Audio Programming Book, Web Audio API</li>
           </ul>
         </div>
 
         <div class="gc-job">
           <div class="title">Things I Love</div>
           <ul>
-            <li>Producing music in Ableton. (The background music is produced by me).</li>
-            <li>Hiking trails & snowboarding.</li>
-            <li>Retro console UIs (GameCube, obviously).</li>
+            <li>Producing original music in Ableton Live — the background track on this site was produced by me.</li>
+            <li>Exploring the outdoors through hiking and snowboarding.</li>
+            <li>Designing retro-inspired user interfaces (special love for the GameCube aesthetic).</li>
           </ul>
         </div>
 
@@ -690,38 +751,56 @@ function buildGcProjectsScreen() {
             <li>Implemented fast load times and polished visuals on a one page website to enhance customer experience.</li>
           </ul>
         </div>
+
+        <div class="gc-job">
+          <div class="title">Chord & Scale Visualizer</div>
+          <div class="meta"><a href="chords.html">View Visualizer</a></div>
+          <ul>
+            <li>Built a web app that recommends chords and scales.</li>
+            <li>Features a built-in Web Audio API synth for hearing scales and chords.</li>
+            <li>Utilized HTML, CSS, and JavaScript to create a simple visualization help tool for musicians.</li>
+          </ul>
+        </div>
     </div>
   `;
 }
 
 function buildGcContactScreen() {
   return `
-    
-
     <div class="gc-screen">
-      
-
       <div class="gc-jobs">
+        
         <div class="gc-job">
           <div class="title">Phone</div>
           <div class="meta">+1 (406) 220-4025</div>
-          
-          
         </div>
 
         <div class="gc-job">
           <div class="title">Email</div>
           <div class="meta">kae.m.wren@gmail.com</div>
-          
         </div>
 
         <div class="gc-job">
           <div class="title">LinkedIn</div>
-          <div class="meta">LinkedIn — <a href="https://www.linkedin.com/in/kaeleigh-wren-173b80250/" target="_blank">linkedin.com/in/kaeleigh-wren</a></div>
-          
+          <div class="meta"><a href="https://www.linkedin.com/in/kaeleigh-wren-173b80250/" target="_blank">linkedin.com/in/kaeleigh-wren</a></div>
         </div>
 
-      
+        <div class="gc-job">
+          <div class="title">GitHub</div>
+          <div class="meta"><a href="https://github.com/kaeastic" target="_blank">github.com/kaeastic</a></div>
+        </div>
+
+        <div class="gc-job">
+          <div class="title">SoundCloud</div>
+          <div class="meta"><a href="https://soundcloud.com/kaeastic" target="_blank">soundcloud.com/kaeastic</a></div>
+        </div>
+
+        <div class="gc-job">
+          <div class="title">TikTok</div>
+          <div class="meta"><a href="https://www.tiktok.com/@kaeastic" target="_blank">@kaeastic</a></div>
+        </div>
+
+      </div>
     </div>
   `;
 }
