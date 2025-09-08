@@ -754,7 +754,7 @@ function buildGcProjectsScreen() {
 
         <div class="gc-job">
           <div class="title">Chord & Scale Visualizer</div>
-          <div class="meta"><a href="chords.html">View Visualizer</a></div>
+          <div class="meta"><a href="/chords.html">View Visualizer</a></div>
           <ul>
             <li>Built a web app that recommends chords and scales.</li>
             <li>Features a built-in Web Audio API synth for hearing scales and chords.</li>
