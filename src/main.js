@@ -15,6 +15,7 @@ let wobbleTl = null;
 
 
 const canvas = document.getElementById('canvas');
+canvas.style.cursor = 'pointer'; // Make canvas show pointer cursor
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x000000);
 
@@ -174,7 +175,7 @@ function gradientTexture(S = 1024) {
   return tex;
 }
 
-function frontWithAllLabels(labels, S = 1024) {
+function frontWithAllLabels(labels, S = 1024, pulseIntensity = 0, hoveredLabel = null) {
   const [top = '', right = '', bottom = '', left = ''] = labels;
   const c = document.createElement('canvas');
   c.width = c.height = S;
@@ -183,24 +184,36 @@ function frontWithAllLabels(labels, S = 1024) {
   const bg = gradientTexture(S);
   ctx.drawImage(bg.image, 0, 0);
 
-  ctx.font = 'bold 115px Arial';
+  // Calculate pulsing glow intensity (0 to 1)
+  const glowIntensity = 0.7 + (pulseIntensity * 0.3); // Base 0.7, pulse adds up to 0.3
+  const shadowBlur = 28 + (pulseIntensity * 20); // Pulse from 28 to 48
+  const shadowAlpha = glowIntensity;
+
+  // Determine font size based on hover state (1.0 = normal, 1.4 = hovered)
+  const getFontSize = (label) => {
+    return hoveredLabel === label ? 'bold 160px Arial' : 'bold 115px Arial';
+  };
+
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffffff';
-  ctx.shadowColor = 'rgba(255,255,255,0.7)';
-  ctx.shadowBlur = 28;
+  ctx.shadowColor = `rgba(125,255,99,${shadowAlpha})`; // Green glow for clickability
+  ctx.shadowBlur = shadowBlur;
 
   // TOP
+  ctx.font = getFontSize(top);
   ctx.textBaseline = 'top';
-  ctx.fillText(top, S / 2, 70);
+  ctx.fillText(top, S / 2, hoveredLabel === top ? 50 : 70);
 
   // BOTTOM
+  ctx.font = getFontSize(bottom);
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText(bottom, S / 2, S - 70);
+  ctx.fillText(bottom, S / 2, S - (hoveredLabel === bottom ? 50 : 70));
 
   // LEFT vertical
   ctx.save();
   ctx.translate(90, S / 2);
   ctx.rotate(-Math.PI / 2);
+  ctx.font = getFontSize(left);
   ctx.textBaseline = 'middle';
   ctx.fillText(left, 0, 0);
   ctx.restore();
@@ -209,27 +222,30 @@ function frontWithAllLabels(labels, S = 1024) {
   ctx.save();
   ctx.translate(S - 90, S / 2);
   ctx.rotate(Math.PI / 2);
+  ctx.font = getFontSize(right);
   ctx.textBaseline = 'middle';
   ctx.fillText(right, 0, 0);
   ctx.restore();
 
-  // crisp pass
-  ctx.shadowBlur = 0;
-  ctx.textBaseline = 'top';        ctx.fillText(top, S/2, 70);
-  ctx.textBaseline = 'alphabetic'; ctx.fillText(bottom, S/2, S-70);
-  ctx.save(); ctx.translate(90, S/2);   ctx.rotate(-Math.PI/2); ctx.textBaseline='middle'; ctx.fillText(left, 0, 0); ctx.restore();
-  ctx.save(); ctx.translate(S-90, S/2); ctx.rotate(Math.PI/2);  ctx.textBaseline='middle'; ctx.fillText(right, 0, 0); ctx.restore();
+  // crisp pass with glow
+  ctx.shadowBlur = shadowBlur * 0.5; // Slightly less for crisp text
+  ctx.font = getFontSize(top);
+  ctx.textBaseline = 'top';        ctx.fillText(top, S/2, hoveredLabel === top ? 50 : 70);
+  ctx.font = getFontSize(bottom);
+  ctx.textBaseline = 'alphabetic'; ctx.fillText(bottom, S/2, S - (hoveredLabel === bottom ? 50 : 70));
+  ctx.save(); ctx.translate(90, S/2);   ctx.rotate(-Math.PI/2); ctx.font = getFontSize(left); ctx.textBaseline='middle'; ctx.fillText(left, 0, 0); ctx.restore();
+  ctx.save(); ctx.translate(S-90, S/2); ctx.rotate(Math.PI/2);  ctx.font = getFontSize(right); ctx.textBaseline='middle'; ctx.fillText(right, 0, 0); ctx.restore();
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
-const frontTex = frontWithAllLabels(edgeLabels);
+let frontTex = frontWithAllLabels(edgeLabels, 1024, 0);
 const sideTex  = gradientTexture();
 
 // Materials order: +X, -X, +Y, -Y, +Z, -Z
-const textures = [
+let textures = [
   sideTex,  // +X
   sideTex,  // -X
   sideTex,  // +Y
@@ -463,8 +479,45 @@ function injectStyles() {
     object-fit: cover;
   }
   .gc-job .title { color:#e9f6ff; font-weight:800; margin-bottom:2px; }
-  .gc-job .meta  { font-size:12px; opacity:.8; margin-bottom:6px; }
+  .gc-job .meta  { font-size:14px; opacity:.8; margin-bottom:6px; }
+  .gc-job .meta a { color: #ffffff; text-decoration: none; font-size: 14px; }
+  .gc-job .meta a:hover { color: #e9f6ff; text-decoration: underline; }
   .gc-job ul { margin: 0 0 0 18px; }
+  
+  /* Pixel-art retro game button */
+  .pixel-button {
+    display: inline-block;
+    padding: 12px 24px;
+    border: 4px solid #000;
+    background: linear-gradient(to bottom, #f0f0f0 0%, #f0f0f0 33%, #b0b0b0 33%, #b0b0b0 100%);
+    color: #000;
+    font-family: 'Courier New', 'Courier', monospace;
+    font-weight: 900;
+    font-size: 16px;
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    text-decoration: none;
+    cursor: pointer;
+    image-rendering: pixelated;
+    image-rendering: -moz-crisp-edges;
+    image-rendering: crisp-edges;
+    box-shadow: 0 2px 0 rgba(0,0,0,0.3);
+    transition: transform 0.1s, box-shadow 0.1s;
+    user-select: none;
+    line-height: 1.2;
+    text-shadow: none;
+    -webkit-font-smoothing: none;
+    -moz-osx-font-smoothing: unset;
+    font-smooth: never;
+  }
+  .pixel-button:hover {
+    transform: translateY(1px);
+    box-shadow: 0 1px 0 rgba(0,0,0,0.3);
+  }
+  .pixel-button:active {
+    transform: translateY(2px);
+    box-shadow: none;
+  }
 
   /* ------- Dot-matrix banner (CLICK A MENU OPTION) ------- */
   .gc-banner {
@@ -476,6 +529,52 @@ function injectStyles() {
     z-index: 9997;
     filter: drop-shadow(0 0 8px rgba(125,255,99,0.35))
             drop-shadow(0 0 16px rgba(125,255,99,0.18));
+    animation: pulse-glow 2s ease-in-out infinite;
+  }
+  @keyframes pulse-glow {
+    0%, 100% {
+      filter: drop-shadow(0 0 8px rgba(125,255,99,0.35))
+              drop-shadow(0 0 16px rgba(125,255,99,0.18));
+      opacity: 1;
+    }
+    50% {
+      filter: drop-shadow(0 0 16px rgba(125,255,99,0.7))
+              drop-shadow(0 0 32px rgba(125,255,99,0.4));
+      opacity: 1;
+    }
+  }
+  
+  /* Panel back button */
+  .panel-back-btn {
+    background: radial-gradient(circle at 35% 35%, #ffd1d6 0%, #ff8a98 30%, #e1475e 60%, #b3132a 100%);
+    color: #2a0408;
+    font-weight: 900;
+    border: 1px solid rgba(0,0,0,0.35);
+    text-shadow: 0 1px 0 rgba(255,255,255,0.6);
+    box-shadow:
+      inset 0 2px 4px rgba(255,255,255,0.5),
+      inset 0 -6px 10px rgba(0,0,0,0.35),
+      0 8px 24px rgba(0,0,0,0.35);
+    border-radius: 999px;
+    padding: 12px 24px;
+    cursor: pointer;
+    font-size: 16px;
+    transition: transform 0.1s, box-shadow 0.1s;
+    user-select: none;
+  }
+  .panel-back-btn:hover {
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 2px 4px rgba(255,255,255,0.5),
+      inset 0 -6px 10px rgba(0,0,0,0.35),
+      0 10px 28px rgba(0,0,0,0.4);
+  }
+  .panel-back-btn:active {
+    transform: translateY(1px);
+    box-shadow:
+      inset 0 2px 4px rgba(255,255,255,0.5),
+      inset 0 -4px 8px rgba(0,0,0,0.35),
+      0 4px 12px rgba(0,0,0,0.3);
   }
   `;
   document.head.appendChild(style);
@@ -494,6 +593,7 @@ function createHud() {
       <span class="hud-dots">…</span> Confirm
     </div>
   `;
+  el.style.display = 'none'; // Hide HUD since we're not using it
   document.body.appendChild(el);
   return el;
 }
@@ -617,11 +717,17 @@ function buildGcAboutScreen() {
         <div class="gc-job">
           <div class="title">Hi, I’m Kaeleigh Wren</div>
           <div class="meta">CS Senior · Montana State University · Graduating December 2025</div>
-          <ul>
-            <li>Pivoted from healthcare to computer science after seeing how the EPIC medical software helped streamline patient care.</li>
-            <li>I’ve pursued hands-on experience through internships and freelance projects.</li>
-            <li>I'm graduating this December and looking for a full-time software engineering role where I can apply my web development and backend skills, keep learning, and collaborate with a team.</li>
-          </ul>
+          <p>
+            Hi, I’m Kaeleigh. I didn’t start in computer science I actually began in nursing at Montana Tech and worked as a phlebotomist at St. James during the early pandemic. Somewhere between chaotic shifts and EPIC charts, I realized how much good software can simplify people’s lives, and that’s what pushed me to pivot into CS and attend Montana State University.
+          </p>
+
+          <p>
+           Since making that switch, I’ve gotten to build some pretty cool things: at Adobe, I developed internal data tools using Python, SQL, FastAPI, and Snowflake; at Lone Peak Precision, I built and deployed a Django application using Docker and AWS ECS/ECR; and on my own, I created the Silvercreek Apartments site a clean, responsive one-pager with floor plans, building details, and a contact form for scheduling tours.
+          </p>
+
+          <p>
+            When I’m not coding, I’m usually exploring the outdoors, working on IRL (my hobby-matching app), or making music in Ableton. I love learning new tools, taking on projects that challenge me, and turning ideas into real products people can use.
+          </p>
         </div>
 
         <div class="gc-job">
@@ -649,7 +755,7 @@ function buildGcAboutScreen() {
         <div class="gc-job">
           <div class="title">Things I Love</div>
           <ul>
-            <li>Producing original music in Ableton Live — the background track on this site was produced by me.</li>
+            <li>Producing original music in Ableton Live the background track on this site was produced by me.</li>
             <li>Exploring the outdoors through hiking and snowboarding.</li>
             <li>Designing retro-inspired user interfaces (special love for the GameCube aesthetic).</li>
           </ul>
@@ -750,16 +856,23 @@ function buildGcProjectsScreen() {
             <li>Focused on clean UI, intuitive navigation, and mobile-friendly layouts.</li>
             <li>Implemented fast load times and polished visuals on a one page website to enhance customer experience.</li>
           </ul>
+          <div style="margin-top: 12px; text-align: center;">
+            <a href="/silvercreek.html" class="pixel-button">Learn More</a>
+          </div>
         </div>
 
         <div class="gc-job">
-          <div class="title">Chord & Scale Visualizer</div>
-          <div class="meta"><a href="/chords.html">View Visualizer</a></div>
+          <div class="title">In Real Life Hobby Matching App</div>
+          <div class="meta">UX Course Design Project</div>
           <ul>
-            <li>Built a web app that recommends chords and scales.</li>
-            <li>Features a built-in Web Audio API synth for hearing scales and chords.</li>
-            <li>Utilized HTML, CSS, and JavaScript to create a simple visualization help tool for musicians.</li>
+            <li>For my UX Design course, I created IRL, a hobby-matching app designed to help people meet others who share similar interests.</li>
+            <li>Applied usability heuristics and UX laws.</li>
+            <li>Conducted research through user interviews, surveys, personas, and empathy maps.</li>
+            <li>Designed a high-fidelity prototype using Adobe XD.</li>
           </ul>
+          <div style="margin-top: 12px; text-align: center;">
+            <a href="/InRealLife.html" class="pixel-button">Learn More</a>
+          </div>
         </div>
     </div>
   `;
@@ -838,12 +951,15 @@ function showPanel(html) {
       </div>
     </div>
     ${html}
-    <div style="opacity:.7;margin-top:10px;font-size:12px">Press <b>B</b> to close</div>
+    <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.1); text-align: center;">
+      <button class="panel-back-btn" onclick="window.hidePanel()">← Back</button>
+    </div>
   `;
   panel.style.pointerEvents = 'auto';
   gsap.to(panel, { opacity: 1, x: 0, duration: 0.25, ease: 'power2.out' });
 }
 function hidePanel() {
+  playSfx(backSfxBuffer); // Play back sound when closing panel
   panel.style.pointerEvents = 'none';
   gsap.to(panel, { opacity: 0, x: 30, duration: 0.2, ease: 'power2.in' });
 
@@ -852,10 +968,13 @@ function hidePanel() {
   controls.enableRotate = false;
   snapToFrontPose();
 }
+// Expose hidePanel to window for onclick handler
+window.hidePanel = hidePanel;
 
 // ---------------- Picking & Flow ----------------
 const raycaster = new THREE.Raycaster();
 const mouse = new THREE.Vector2();
+let hoveredLabel = null; // Track which label is currently hovered
 let selectedLabel = null;
 let savedRotation = new THREE.Euler();
 
@@ -899,9 +1018,6 @@ function edgeFromLabel(label) {
 }
 
 function onClick(event) {
-  // ignore clicks when HUD is up (require A/B)
-  if (hud.style.pointerEvents === 'auto') return;
-
   mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
   mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(mouse, camera);
@@ -926,14 +1042,82 @@ function onClick(event) {
 
     if (!label) return;
 
-    savedRotation.copy(cube.rotation);
-    selectedLabel = label;
-
-    // Bring up HUD; wobble handles preview feel
-    showHud();
+    // Play sound
+    playSfx(selectSfxBuffer);
+    
+    // Directional spin based on edge
+    const edge = edgeFromLabel(label);
+    spinTowardEdge(edge);
+    
+    // Add scale animation
+    gsap.fromTo(
+      cube.scale,
+      { x: 1, y: 1, z: 1 },
+      { x: 1.03, y: 1.03, z: 1.03, duration: 0.2, yoyo: true, repeat: 1 }
+    );
+    
+    // Navigate to the appropriate page after spin animation completes
+    let pageUrl = '';
+    if (label === 'Experience') {
+      pageUrl = 'experience.html';
+    } else if (label === 'About') {
+      pageUrl = 'about.html';
+    } else if (label === 'Projects') {
+      pageUrl = 'projects.html';
+    } else if (label === 'Contact') {
+      pageUrl = 'contact.html';
+    }
+    
+    if (pageUrl) {
+      // Wait for spin animation to complete (2.6 seconds) before navigating
+      setTimeout(() => {
+        window.location.href = pageUrl;
+      }, 2600);
+    }
   }
 }
 window.addEventListener('click', onClick);
+
+// Hover detection for labels
+function onMouseMove(event) {
+  // ignore when panel is open
+  if (panel.style.pointerEvents === 'auto') {
+    hoveredLabel = null;
+    return;
+  }
+
+  mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+  mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(mouse, camera);
+  const hit = raycaster.intersectObject(cube);
+  
+  if (!hit.length) {
+    hoveredLabel = null;
+    return;
+  }
+
+  const h = hit[0];
+  const n = h.face.normal.clone().transformDirection(cube.matrixWorld);
+  const isFront = n.z > 0.5;
+
+  if (isFront && h.uv) {
+    const u = h.uv.x; // 0..1
+    const v = h.uv.y; // 0..1
+    const EDGE = 0.22;
+
+    // Map bands to labels (TOP, RIGHT, BOTTOM, LEFT)
+    let label = null;
+    if (v > 1 - EDGE) label = edgeLabels[0];      // TOP
+    else if (u > 1 - EDGE) label = edgeLabels[1]; // RIGHT
+    else if (v < EDGE) label = edgeLabels[2];     // BOTTOM
+    else if (u < EDGE) label = edgeLabels[3];     // LEFT
+
+    hoveredLabel = label;
+  } else {
+    hoveredLabel = null;
+  }
+}
+window.addEventListener('mousemove', onMouseMove);
 
 // A/B confirm/cancel
 function confirmSelection() {
@@ -977,40 +1161,9 @@ function cancelSelection() {
   hidePanel();
 }
 
-// Click the HUD circles as buttons
-hud.addEventListener('click', (e) => {
-  const text = e.target.textContent?.trim().toUpperCase();
-  if (text === 'A') {
-    playSfx(selectSfxBuffer);   // <-- play confirm sound
-    confirmSelection();
-  }
-  if (text === 'B') {
-    playSfx(backSfxBuffer);     // <-- play back sound
-    cancelSelection();
-  }
-});
+// HUD removed - clicking labels now directly opens panels
 
-// Keyboard support: A (confirm), B (cancel/close)
-window.addEventListener('keydown', (e) => {
-  const k = e.key.toLowerCase();
-
-  // HUD visible → A/B
-  if (hud.style.pointerEvents === 'auto') {
-    if (k === 'a') {
-      playSfx(selectSfxBuffer); // <-- confirm sound
-      confirmSelection();
-    }
-    if (k === 'b') {
-      playSfx(backSfxBuffer);   // <-- back sound
-      cancelSelection();
-    }
-  }
-  // Panel open → B closes and resets pose
-  else if (panel.style.pointerEvents === 'auto' && k === 'b') {
-    playSfx(backSfxBuffer);     // <-- back sound when closing panel
-    hidePanel();
-  }
-});
+// Keyboard support removed - clicking labels directly opens panels
 
 // ---------------- Animation ----------------
 function startupAnimation() {
@@ -1026,8 +1179,20 @@ function startupAnimation() {
   });
 }
 
+let pulseTime = 0;
 function animate() {
   requestAnimationFrame(animate);
+  
+  // Pulsing animation for labels (2 second cycle)
+  pulseTime += 0.016; // ~60fps
+  const pulseValue = (Math.sin(pulseTime * Math.PI) + 1) / 2; // 0 to 1
+  
+  // Update front texture with pulsing glow and hover state
+  const newFrontTex = frontWithAllLabels(edgeLabels, 1024, pulseValue, hoveredLabel);
+  materials[4].map = newFrontTex;
+  materials[4].emissiveMap = newFrontTex;
+  materials[4].needsUpdate = true;
+  
   if (idleSpin) cube.rotation.y += spinSpeed; // slow idle
   controls.update();
   composer.render();

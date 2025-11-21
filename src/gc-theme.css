@@ -75,6 +75,81 @@
 .gc-list { margin: 6px 0 0 18px; }
 .gc-list li { margin: 4px 0; }
 
+/* ---- GC Screen (GameCube style content area) ---- */
+.gc-screen {
+  margin: 8px 0 0;
+  padding: 22px 16px 18px;
+  border-radius: 10px;
+  color: #cfe9ff;
+  background:
+    radial-gradient(ellipse at center, rgba(0,0,0,0.55), rgba(0,0,0,0.85) 60%),
+    repeating-linear-gradient(0deg, rgba(255,255,255,0.08) 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(90deg, rgba(255,255,255,0.08) 0 1px, transparent 1px 28px);
+}
+
+.gc-jobs {
+  margin-top: 8px;
+  border-top: 1px solid rgba(255,255,255,0.08);
+  padding-top: 10px;
+}
+
+.gc-job {
+  margin: 10px 0;
+  padding: 8px 10px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 8px;
+}
+
+.gc-job .title {
+  color: #e9f6ff;
+  font-weight: 800;
+  margin-bottom: 2px;
+}
+
+.gc-job .meta {
+  font-size: 14px;
+  opacity: 0.8;
+  margin-bottom: 6px;
+}
+
+.gc-job .meta a {
+  color: #ffffff;
+  text-decoration: none;
+  font-size: 14px;
+}
+
+.gc-job .meta a:hover {
+  color: #e9f6ff;
+  text-decoration: underline;
+}
+
+.gc-job ul {
+  margin: 0 0 0 18px;
+}
+
+.gc-job p {
+  margin: 8px 0;
+  line-height: 1.6;
+}
+
+.photo-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.photo-grid img {
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  display: block;
+  border-radius: 12px;
+  object-fit: cover;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+}
+
 /* ---- Keyboard box ---- */
 .kb-wrap { margin-top: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.08); overflow: hidden; }
 .kb-title { font-weight: 600; margin-bottom: 6px; }
@@ -114,4 +189,39 @@
   padding: 15px 17px;
   cursor: pointer;
   margin: 20px; 
+}
+
+/* Pixel-art retro game button */
+.pixel-button {
+  display: inline-block;
+  padding: 12px 24px;
+  border: 4px solid #000;
+  background: linear-gradient(to bottom, #f0f0f0 0%, #f0f0f0 33%, #b0b0b0 33%, #b0b0b0 100%);
+  color: #000;
+  font-family: 'Courier New', 'Courier', monospace;
+  font-weight: 900;
+  font-size: 16px;
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  text-decoration: none;
+  cursor: pointer;
+  image-rendering: pixelated;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: crisp-edges;
+  box-shadow: 0 2px 0 rgba(0,0,0,0.3);
+  transition: transform 0.1s, box-shadow 0.1s;
+  user-select: none;
+  line-height: 1.2;
+  text-shadow: none;
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: unset;
+  font-smooth: never;
+}
+.pixel-button:hover {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 rgba(0,0,0,0.3);
+}
+.pixel-button:active {
+  transform: translateY(2px);
+  box-shadow: none;
 }
