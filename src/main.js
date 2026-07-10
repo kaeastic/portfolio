@@ -54,22 +54,22 @@ audioLoader.load("/sounds/Getting Glitchy.mp3", (buffer) => {
   bufferLoaded = true;
   applyVolume();
 
-  // if user already primed and we aren't muted, start now
-  if (audioPrimed && !muted && !bgMusic.isPlaying) {
-    bgMusic.play();
+  // Attempt autoplay immediately — works if browser grants it (prior engagement).
+  // If blocked, falls back to first-gesture handler below.
+  if (!muted) {
+    listener.context.resume().then(() => {
+      audioPrimed = true;
+      if (!bgMusic.isPlaying) bgMusic.play();
+    }).catch(() => { /* blocked — first-gesture handler will start it */ });
   }
 });
 
-// prime on first user gesture (browser requirement)
+// Fallback: prime on first user gesture in case autoplay was blocked
 function primeAudio() {
   if (audioPrimed) return;
   audioPrimed = true;
-  wantPlay = true;                // remember user intent to hear music
   listener.context.resume?.();
-
-  if (bufferLoaded && !muted && !bgMusic.isPlaying) {
-    bgMusic.play();
-  }
+  if (bufferLoaded && !muted && !bgMusic.isPlaying) bgMusic.play();
 }
 window.addEventListener("pointerdown", primeAudio, { once: true });
 window.addEventListener("keydown", primeAudio, { once: true });
@@ -137,131 +137,189 @@ function playSfx(buffer, { rate = 1.0, volume = sfxVolume } = {}) {
   src.start(0);
 }
 
-// ---------------- Geometry ----------------
-const geometry = new RoundedBoxGeometry(2.4, 2.4, 2.4, 8, 0.25);
-
-// Materials: glossy GC vibe
-const base = new THREE.MeshPhysicalMaterial({
-  color: new THREE.Color('#2b9ac7'),
-  roughness: 0.1,
-  transmission: 0.4,
-  reflectivity: 20,
-  metalness: 0.2,
-  clearcoat: 5.0,
-  clearcoatRoughness: 0.05,
-  envMapIntensity: 1.25,
-  transparent: true,
-  opacity: 0.18,
-});
-
-const edgeLabels = ['About', 'Experience', 'Projects', 'Contact'];
-
-function gradientTexture(S = 1024) {
-  const c = document.createElement('canvas');
-  c.width = c.height = S;
-  const ctx = c.getContext('2d');
-
-  const grad = ctx.createRadialGradient(S*0.5, S*0.45, S*0.1, S*0.5, S*0.6, S*0.75);
-  grad.addColorStop(0, '#5bb7d3');
-  grad.addColorStop(1, '#1c3b6a');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, S, S);
-
-  ctx.fillStyle = 'rgba(0,0,0,0.18)';
-  ctx.fillRect(0, 0, S, S);
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function frontWithAllLabels(labels, S = 1024, pulseIntensity = 0, hoveredLabel = null) {
-  const [top = '', right = '', bottom = '', left = ''] = labels;
-  const c = document.createElement('canvas');
-  c.width = c.height = S;
-  const ctx = c.getContext('2d');
-
-  const bg = gradientTexture(S);
-  ctx.drawImage(bg.image, 0, 0);
-
-  // Calculate pulsing glow intensity (0 to 1)
-  const glowIntensity = 0.7 + (pulseIntensity * 0.3); // Base 0.7, pulse adds up to 0.3
-  const shadowBlur = 28 + (pulseIntensity * 20); // Pulse from 28 to 48
-  const shadowAlpha = glowIntensity;
-
-  // Determine font size based on hover state (1.0 = normal, 1.4 = hovered)
-  const getFontSize = (label) => {
-    return hoveredLabel === label ? 'bold 160px Arial' : 'bold 115px Arial';
-  };
-
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#ffffff';
-  ctx.shadowColor = `rgba(125,255,99,${shadowAlpha})`; // Green glow for clickability
-  ctx.shadowBlur = shadowBlur;
-
-  // TOP
-  ctx.font = getFontSize(top);
-  ctx.textBaseline = 'top';
-  ctx.fillText(top, S / 2, hoveredLabel === top ? 50 : 70);
-
-  // BOTTOM
-  ctx.font = getFontSize(bottom);
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillText(bottom, S / 2, S - (hoveredLabel === bottom ? 50 : 70));
-
-  // LEFT vertical
-  ctx.save();
-  ctx.translate(90, S / 2);
-  ctx.rotate(-Math.PI / 2);
-  ctx.font = getFontSize(left);
-  ctx.textBaseline = 'middle';
-  ctx.fillText(left, 0, 0);
-  ctx.restore();
-
-  // RIGHT vertical
-  ctx.save();
-  ctx.translate(S - 90, S / 2);
-  ctx.rotate(Math.PI / 2);
-  ctx.font = getFontSize(right);
-  ctx.textBaseline = 'middle';
-  ctx.fillText(right, 0, 0);
-  ctx.restore();
-
-  // crisp pass with glow
-  ctx.shadowBlur = shadowBlur * 0.5; // Slightly less for crisp text
-  ctx.font = getFontSize(top);
-  ctx.textBaseline = 'top';        ctx.fillText(top, S/2, hoveredLabel === top ? 50 : 70);
-  ctx.font = getFontSize(bottom);
-  ctx.textBaseline = 'alphabetic'; ctx.fillText(bottom, S/2, S - (hoveredLabel === bottom ? 50 : 70));
-  ctx.save(); ctx.translate(90, S/2);   ctx.rotate(-Math.PI/2); ctx.font = getFontSize(left); ctx.textBaseline='middle'; ctx.fillText(left, 0, 0); ctx.restore();
-  ctx.save(); ctx.translate(S-90, S/2); ctx.rotate(Math.PI/2);  ctx.font = getFontSize(right); ctx.textBaseline='middle'; ctx.fillText(right, 0, 0); ctx.restore();
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-let frontTex = frontWithAllLabels(edgeLabels, 1024, 0);
-const sideTex  = gradientTexture();
-
-// Materials order: +X, -X, +Y, -Y, +Z, -Z
-let textures = [
-  sideTex,  // +X
-  sideTex,  // -X
-  sideTex,  // +Y
-  sideTex,  // -Y
-  frontTex, // +Z (front)
-  sideTex,  // -Z
+// ---------------- 4-cube menu config ----------------
+const CUBE_SIZE = 1.55;
+const CUBE_CONFIGS = [
+  { label: 'About',      page: 'about.html',      color: '#00cfff', pos: [-1.85,  1.1, 0] },
+  { label: 'Experience', page: 'experience.html',  color: '#ff8c00', pos: [ 1.85,  1.1, 0] },
+  { label: 'Projects',   page: 'projects.html',    color: '#7dff63', pos: [-1.85, -1.85, 0] },
+  { label: 'Contact',    page: 'contact.html',     color: '#cc44ff', pos: [ 1.85, -1.85, 0] },
 ];
 
-const materials = textures.map((tex) => {
-  const m = base.clone();
-  m.map = tex;
-  m.emissive = new THREE.Color(0xffffff);
-  m.emissiveMap = tex;
-  m.emissiveIntensity = 0.9;
-  return m;
+function makeSideTex(hexColor, S = 512) {
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const ctx = c.getContext('2d');
+  const r = parseInt(hexColor.slice(1, 3), 16);
+  const g = parseInt(hexColor.slice(3, 5), 16);
+  const b = parseInt(hexColor.slice(5, 7), 16);
+  const grad = ctx.createRadialGradient(S * 0.5, S * 0.45, S * 0.06, S * 0.5, S * 0.6, S * 0.74);
+  grad.addColorStop(0, `rgb(${Math.round(r * 0.28)},${Math.round(g * 0.28)},${Math.round(b * 0.28)})`);
+  grad.addColorStop(1, 'rgb(5,7,12)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, S, S);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeFrontTex(label, hexColor, S = 512, pulse = 0, hovered = false) {
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const ctx = c.getContext('2d');
+  const r = parseInt(hexColor.slice(1, 3), 16);
+  const g = parseInt(hexColor.slice(3, 5), 16);
+  const b = parseInt(hexColor.slice(5, 7), 16);
+
+  // Near-black background with faint color tint
+  ctx.fillStyle = `rgb(${Math.round(r * 0.07)},${Math.round(g * 0.07)},${Math.round(b * 0.07)})`;
+  ctx.fillRect(0, 0, S, S);
+
+  // CRT scanlines
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  for (let sy = 0; sy < S; sy += 4) ctx.fillRect(0, sy, S, 2);
+
+  // Shrink-to-fit font
+  let fontSize = hovered ? Math.floor(S * 0.26) : Math.floor(S * 0.21);
+  const maxWidth = S * 0.84;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `900 ${fontSize}px Arial`;
+  while (ctx.measureText(label).width > maxWidth && fontSize > 22) {
+    fontSize -= 2;
+    ctx.font = `900 ${fontSize}px Arial`;
+  }
+
+  const cx = S / 2;
+  const cy = S / 2;
+
+  // Chromatic aberration — red copy left, cyan copy right, spread pulses wider at peak
+  const ca = Math.round(5 + pulse * 6);
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(255,30,30,0.72)';
+  ctx.fillText(label, cx - ca, cy);
+  ctx.fillStyle = 'rgba(0,225,255,0.72)';
+  ctx.fillText(label, cx + ca, cy);
+
+  // Main text with neon glow
+  ctx.shadowColor = hexColor;
+  ctx.shadowBlur = 16 + pulse * 26;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(label, cx, cy);
+  ctx.shadowBlur = 6 + pulse * 10;
+  ctx.fillText(label, cx, cy);
+
+  // Glitch slices — horizontal strips that shift sideways near pulse peaks
+  const SLICES = [
+    { yFrac: 0.30, hFrac: 0.06, xOff:  16, threshold: 0.70 },
+    { yFrac: 0.50, hFrac: 0.04, xOff: -12, threshold: 0.82 },
+    { yFrac: 0.66, hFrac: 0.07, xOff:  20, threshold: 0.62 },
+    { yFrac: 0.42, hFrac: 0.03, xOff: -24, threshold: 0.88 },
+  ];
+  for (const sl of SLICES) {
+    if (pulse < sl.threshold) continue;
+    const intensity = (pulse - sl.threshold) / (1 - sl.threshold);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, Math.floor(sl.yFrac * S), S, Math.floor(sl.hFrac * S));
+    ctx.clip();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = `rgba(${r},${g},${b},${0.65 * intensity})`;
+    ctx.fillText(label, cx + sl.xOff, cy);
+    ctx.fillStyle = `rgba(255,255,255,${0.55 * intensity})`;
+    ctx.fillText(label, cx + sl.xOff, cy);
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const baseMat = new THREE.MeshPhysicalMaterial({
+  roughness: 0.08,
+  transmission: 0.38,
+  metalness: 0.18,
+  clearcoat: 4.5,
+  clearcoatRoughness: 0.05,
+  envMapIntensity: 1.3,
+  transparent: true,
+  opacity: 0.22,
 });
+
+const cubes = [];
+const edgeMeshes = [];
+const allCubeMaterials = [];
+
+CUBE_CONFIGS.forEach((cfg, i) => {
+  const geo = new RoundedBoxGeometry(CUBE_SIZE, CUBE_SIZE, CUBE_SIZE, 8, 0.18);
+  const colorObj = new THREE.Color(cfg.color);
+  const sideTex = makeSideTex(cfg.color);
+  const frontTex = makeFrontTex(cfg.label, cfg.color);
+
+  // +X, -X, +Y, -Y, +Z (front), -Z
+  const mats = [sideTex, sideTex, sideTex, sideTex, frontTex, sideTex].map((tex) => {
+    const m = baseMat.clone();
+    m.color = colorObj.clone();
+    m.emissive = colorObj.clone();
+    m.map = tex;
+    m.emissiveMap = tex;
+    m.emissiveIntensity = 0.88;
+    return m;
+  });
+  allCubeMaterials.push(mats);
+
+  const mesh = new THREE.Mesh(geo, mats);
+  mesh.position.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
+  mesh.userData = { cfg, index: i };
+  scene.add(mesh);
+  cubes.push(mesh);
+
+  // Neon edge glow — parented to cube so it moves with it
+  const edgeGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(CUBE_SIZE, CUBE_SIZE, CUBE_SIZE));
+  const edgeMat = new THREE.LineBasicMaterial({ color: colorObj.clone() });
+  const edgeMesh = new THREE.LineSegments(edgeGeo, edgeMat);
+  mesh.add(edgeMesh);
+  edgeMeshes.push(edgeMesh);
+});
+
+// Pre-compute base colors for edge pulse
+const CUBE_BASE_COLORS = CUBE_CONFIGS.map(cfg => new THREE.Color(cfg.color));
+
+
+const cssCards = CUBE_CONFIGS.map((_cfg) => {
+  return { style: { opacity: '0', left: '0', top: '0' } }; // stub — cards removed
+});
+
+// -------- Idea 7: Hover spin helpers --------
+const spinTweens = new Array(CUBE_CONFIGS.length).fill(null);
+
+function startHoverSpin(idx) {
+  if (spinTweens[idx]) return;
+  function step() {
+    spinTweens[idx] = gsap.to(cubes[idx].rotation, {
+      y: cubes[idx].rotation.y + Math.PI * 2,
+      duration: 2.6,
+      ease: 'none',
+      onComplete: () => { spinTweens[idx] = null; if (hoveredCubeIndex === idx) step(); },
+    });
+  }
+  step();
+}
+
+function stopHoverSpin(idx) {
+  if (spinTweens[idx]) { spinTweens[idx].kill(); spinTweens[idx] = null; }
+  const targetY = Math.round(cubes[idx].rotation.y / (Math.PI * 2)) * Math.PI * 2;
+  gsap.to(cubes[idx].rotation, { y: targetY, duration: 0.55, ease: 'power2.out' });
+}
+
+// Pre-allocated vectors for world-to-screen projection
+const _worldPos = new THREE.Vector3();
+const _projVec  = new THREE.Vector3();
+function worldToScreen(pos) {
+  _projVec.copy(pos).project(camera);
+  return { x: (_projVec.x * 0.5 + 0.5) * window.innerWidth, y: (-_projVec.y * 0.5 + 0.5) * window.innerHeight };
+}
 
 // Environment
 const pmrem = new THREE.PMREMGenerator(renderer);
@@ -270,15 +328,12 @@ new THREE.TextureLoader().load(
   (equi) => {
     const envMap = pmrem.fromEquirectangular(equi).texture;
     scene.environment = envMap;
-    materials.forEach((m) => { m.envMap = envMap; m.needsUpdate = true; });
+    allCubeMaterials.forEach(mats => mats.forEach(m => { m.envMap = envMap; m.needsUpdate = true; }));
   }
 );
 
-// Mesh
-const cube = new THREE.Mesh(geometry, materials);
-scene.add(cube);
-
 camera.position.z = 8;    // back camera up a little
+const cube = cubes[0]; // compat alias for legacy functions
 
 // ---------------- Lighting ----------------
 scene.add(new THREE.AmbientLight(0xffffff, 0.18));
@@ -300,7 +355,7 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.enableRotate = false;
 controls.enableZoom = false;
-controls.target.copy(cube.position);
+controls.target.set(0, 0, 0);
 
 // ---------------- Postprocessing ----------------
 const composer = new EffectComposer(renderer);
@@ -312,8 +367,66 @@ const bloom = new UnrealBloomPass(
 composer.addPass(bloom);
 
 // ---------------- Floating ----------------
-gsap.to(cube.position, { y: '+=0.25', duration: 2.2, ease: 'sine.inOut', yoyo: true, repeat: -1 });
-gsap.to(cube.position, { x: '+=0.12', duration: 2.2, ease: 'sine.inOut', yoyo: true, repeat: -1, delay: 0.2 });
+cubes.forEach((mesh, i) => {
+  const dur = 2.0 + i * 0.28;
+  gsap.to(mesh.position, { y: '+=0.18', duration: dur, ease: 'sine.inOut', yoyo: true, repeat: -1, delay: i * 0.35 });
+  gsap.to(mesh.position, { x: '+=0.09', duration: dur * 0.88, ease: 'sine.inOut', yoyo: true, repeat: -1, delay: i * 0.18 });
+});
+
+// ---------------- Synthwave grid floor ----------------
+const GRID_W = 28, GRID_D = 36, X_DIV = 16, Z_DIV = 24;
+const GRID_Y = -3.4;
+const GRID_CELL = GRID_D / Z_DIV;
+
+const synthGrid = new THREE.Group();
+scene.add(synthGrid);
+
+// Z-direction lines — converge at vanishing point
+const zLineMat = new THREE.LineBasicMaterial({ color: '#9b30ff', transparent: true, opacity: 0.5 });
+for (let i = 0; i <= X_DIV; i++) {
+  const x = -GRID_W / 2 + (i / X_DIV) * GRID_W;
+  const geo = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(x, GRID_Y, -GRID_D / 2),
+    new THREE.Vector3(x, GRID_Y,  GRID_D / 2),
+  ]);
+  synthGrid.add(new THREE.Line(geo, zLineMat));
+}
+
+// X-direction lines — brighter near camera, fade toward horizon
+for (let j = 0; j <= Z_DIV; j++) {
+  const t = j / Z_DIV;
+  const z = -GRID_D / 2 + t * GRID_D;
+  const opacity = 0.08 + t * 0.55;
+  const geo = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(-GRID_W / 2, GRID_Y, z),
+    new THREE.Vector3( GRID_W / 2, GRID_Y, z),
+  ]);
+  synthGrid.add(new THREE.Line(geo, new THREE.LineBasicMaterial({ color: '#cc44ff', transparent: true, opacity })));
+}
+
+// ---------------- Particle field ----------------
+const PARTICLE_COUNT = 280;
+const pPositions = new Float32Array(PARTICLE_COUNT * 3);
+const pColors    = new Float32Array(PARTICLE_COUNT * 3);
+const pSpeeds    = new Float32Array(PARTICLE_COUNT * 3);
+const pColorPool = CUBE_CONFIGS.map(c => new THREE.Color(c.color));
+
+for (let i = 0; i < PARTICLE_COUNT; i++) {
+  pPositions[i*3]   = (Math.random() - 0.5) * 20;
+  pPositions[i*3+1] = (Math.random() - 0.5) * 14;
+  pPositions[i*3+2] = (Math.random() - 0.5) * 16;
+  const col = pColorPool[Math.floor(Math.random() * 4)];
+  pColors[i*3] = col.r; pColors[i*3+1] = col.g; pColors[i*3+2] = col.b;
+  pSpeeds[i*3]   = (Math.random() - 0.5) * 0.0022;
+  pSpeeds[i*3+1] = (Math.random() - 0.5) * 0.0018;
+  pSpeeds[i*3+2] = (Math.random() - 0.5) * 0.0022;
+}
+
+const particleGeo = new THREE.BufferGeometry();
+particleGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+particleGeo.setAttribute('color',    new THREE.BufferAttribute(pColors,    3));
+const particleMat = new THREE.PointsMaterial({ size: 0.065, vertexColors: true, transparent: true, opacity: 0.85, sizeAttenuation: true });
+scene.add(new THREE.Points(particleGeo, particleMat));
 
 // ---------------- HUD / Content UI ----------------
 injectStyles();
@@ -519,31 +632,6 @@ function injectStyles() {
     box-shadow: none;
   }
 
-  /* ------- Dot-matrix banner (CLICK A MENU OPTION) ------- */
-  .gc-banner {
-    position: fixed;
-    left: 50%;
-    transform: translateX(-50%);
-    top: 18px;
-    pointer-events: none;
-    z-index: 9997;
-    filter: drop-shadow(0 0 8px rgba(125,255,99,0.35))
-            drop-shadow(0 0 16px rgba(125,255,99,0.18));
-    animation: pulse-glow 2s ease-in-out infinite;
-  }
-  @keyframes pulse-glow {
-    0%, 100% {
-      filter: drop-shadow(0 0 8px rgba(125,255,99,0.35))
-              drop-shadow(0 0 16px rgba(125,255,99,0.18));
-      opacity: 1;
-    }
-    50% {
-      filter: drop-shadow(0 0 16px rgba(125,255,99,0.7))
-              drop-shadow(0 0 32px rgba(125,255,99,0.4));
-      opacity: 1;
-    }
-  }
-  
   /* Panel back button */
   .panel-back-btn {
     background: radial-gradient(circle at 35% 35%, #ffd1d6 0%, #ff8a98 30%, #e1475e 60%, #b3132a 100%);
@@ -605,104 +693,6 @@ function createPanel() {
   return el;
 }
 
-/* ================= Dot-matrix banner ================= */
-const banner = createDotBanner('CLICK A MENU OPTION');
-drawAndSizeBanner();
-window.addEventListener('resize', drawAndSizeBanner);
-
-function createDotBanner(text) {
-  const c = document.createElement('canvas');
-  c.id = 'gcBanner';
-  c.className = 'gc-banner';
-  c.dataset.text = text;
-  document.body.appendChild(c);
-  return c;
-}
-
-function drawAndSizeBanner() {
-  const c = document.getElementById('gcBanner');
-  if (!c) return;
-  const ctx = c.getContext('2d', { alpha: false });
-
-  // Wider banner and taller to avoid clipping
-  const W = Math.min(1200, Math.floor(window.innerWidth * 0.98));
-  const H = Math.round(Math.max(100, Math.min(160, W * 0.14)));
-
-  c.width = W;
-  c.height = H;
-
-  drawDotMatrix(ctx, c.dataset.text, W, H);
-}
-
-function drawDotMatrix(ctx, text, W, H) {
-  // --- layout constants ---
-  const grid = 10;         // grid size / dot pitch
-  const PAD  = grid * 3;   // safe padding on all sides
-
-  // Background
-  ctx.fillStyle = '#07090d';
-  ctx.fillRect(0, 0, W, H);
-
-  // Grid lines
-  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-  ctx.lineWidth = 1;
-  for (let x = 0; x < W; x += grid) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
-  for (let y = 0; y < H; y += grid) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-
-  // --- render text offscreen, auto-fit to width with padding ---
-  const off = document.createElement('canvas');
-  off.width = W; off.height = H;
-  const octx = off.getContext('2d');
-
-  // Start big and shrink until it fits inside (W - 2*PAD)
-  let fontPx = Math.min(120, Math.floor(W * 0.14));
-  octx.textAlign = 'center';
-  octx.textBaseline = 'middle';
-  octx.fillStyle = '#fff';
-
-  const targetWidth = W - PAD * 2;
-  const centerX = W / 2;
-  const centerY = H / 2 + 2; // slight bias down
-
-  // shrink-to-fit loop
-  while (fontPx > 24) {
-    octx.font = `900 ${fontPx}px Arial`;
-    const m = octx.measureText(text);
-    const textWidth = m.width;
-    const textHeight = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
-
-    if (textWidth <= targetWidth && textHeight <= (H - PAD * 2)) break;
-    fontPx -= 2;
-  }
-
-  // draw the white text into the offscreen
-  octx.font = `900 ${fontPx}px Arial`;
-  octx.fillText(text, centerX, centerY);
-
-  // --- dot sampling into main canvas with padding-aware loop ---
-  const data = octx.getImageData(0, 0, W, H).data;
-  const step = grid;
-  const coreR = Math.max(2, Math.floor(step * 0.22));
-  const glowR = Math.max(coreR + 1, Math.floor(step * 0.40));
-
-  for (let y = PAD; y < H - PAD; y += step) {
-    for (let x = PAD; x < W - PAD; x += step) {
-      const a = data[((y * W + x) << 2) + 3];
-      if (a > 80) {
-        // glow
-        ctx.beginPath();
-        ctx.arc(x, y, glowR, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(122,255,104,0.25)';
-        ctx.fill();
-        // core
-        ctx.beginPath();
-        ctx.arc(x, y, coreR, 0, Math.PI * 2);
-        ctx.fillStyle = '#7dff63';
-        ctx.fill();
-      }
-    }
-  }
-}
 
 
 
@@ -974,226 +964,139 @@ window.hidePanel = hidePanel;
 // ---------------- Picking & Flow ----------------
 const raycaster = new THREE.Raycaster();
 const mouse = new THREE.Vector2();
-let hoveredLabel = null; // Track which label is currently hovered
+let hoveredCubeIndex = -1;
 let selectedLabel = null;
-let savedRotation = new THREE.Euler();
+let clickLocked = false;
 
-function snapToFrontPose() {
-  gsap.to(cube.rotation, {
-    x: BASE_POSE.x,
-    y: BASE_POSE.y,
-    z: 0,
-    duration: 0.35,
-    ease: 'power2.out',
-  });
-}
+function snapToFrontPose() { /* no-op in multi-cube layout */ }
 
-// ------ NEW: spin helpers ------
-function spinTowardEdge(edge /* 'TOP'|'RIGHT'|'BOTTOM'|'LEFT' */) {
-  const REV = Math.PI * 2;
-  const rot = { x: cube.rotation.x, y: cube.rotation.y, z: cube.rotation.z };
-
-  if (edge === 'TOP')        rot.x -= REV;
-  else if (edge === 'BOTTOM')rot.x += REV;
-  else if (edge === 'RIGHT') rot.y -= REV;
-  else if (edge === 'LEFT')  rot.y += REV;
-
-  gsap.to(cube.rotation, {
-    x: rot.x,
-    y: rot.y,
-    z: rot.z,
-    duration: 2.6,
-    ease: 'power1.inOut',
-    onComplete: () => {
-      idleSpin = true;
-      controls.enableRotate = true;
+function getHitCube() {
+  let best = null;
+  let bestDist = Infinity;
+  for (const mesh of cubes) {
+    const hits = raycaster.intersectObject(mesh, false);
+    if (hits.length && hits[0].distance < bestDist) {
+      bestDist = hits[0].distance;
+      best = mesh;
     }
-  });
-}
-
-function edgeFromLabel(label) {
-  // Your front-face order in frontWithAllLabels(): TOP, RIGHT, BOTTOM, LEFT
-  const idx = edgeLabels.indexOf(label);
-  return ['TOP','RIGHT','BOTTOM','LEFT'][idx] || 'RIGHT';
+  }
+  return best;
 }
 
 function onClick(event) {
+  if (clickLocked) return;
   mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
   mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(mouse, camera);
-  const hit = raycaster.intersectObject(cube);
-  if (!hit.length) return;
+  const hitMesh = getHitCube();
+  if (!hitMesh) return;
 
-  const h = hit[0];
-  const n = h.face.normal.clone().transformDirection(cube.matrixWorld);
-  const isFront = n.z > 0.5;
+  const { cfg } = hitMesh.userData;
+  clickLocked = true;
+  playSfx(selectSfxBuffer);
 
-  if (isFront && h.uv) {
-    const u = h.uv.x; // 0..1
-    const v = h.uv.y; // 0..1
-    const EDGE = 0.22;
-
-    // Map bands to labels (TOP, RIGHT, BOTTOM, LEFT)
-    let label = null;
-    if (v > 1 - EDGE) label = edgeLabels[0];      // TOP
-    else if (u > 1 - EDGE) label = edgeLabels[1]; // RIGHT
-    else if (v < EDGE) label = edgeLabels[2];     // BOTTOM
-    else if (u < EDGE) label = edgeLabels[3];     // LEFT
-
-    if (!label) return;
-
-    // Play sound
-    playSfx(selectSfxBuffer);
-    
-    // Directional spin based on edge
-    const edge = edgeFromLabel(label);
-    spinTowardEdge(edge);
-    
-    // Add scale animation
-    gsap.fromTo(
-      cube.scale,
-      { x: 1, y: 1, z: 1 },
-      { x: 1.03, y: 1.03, z: 1.03, duration: 0.2, yoyo: true, repeat: 1 }
-    );
-    
-    // Navigate to the appropriate page after spin animation completes
-    let pageUrl = '';
-    if (label === 'Experience') {
-      pageUrl = 'experience.html';
-    } else if (label === 'About') {
-      pageUrl = 'about.html';
-    } else if (label === 'Projects') {
-      pageUrl = 'projects.html';
-    } else if (label === 'Contact') {
-      pageUrl = 'contact.html';
-    }
-    
-    if (pageUrl) {
-      // Wait for spin animation to complete (2.6 seconds) before navigating
-      setTimeout(() => {
-        window.location.href = pageUrl;
-      }, 2600);
-    }
+  // Fade out music then stop before navigating
+  if (bgMusic.isPlaying) {
+    gsap.to({ vol: bgMusic.getVolume() }, {
+      vol: 0,
+      duration: 1.2,
+      ease: 'power2.in',
+      onUpdate: function() { bgMusic.setVolume(this.targets()[0].vol); },
+      onComplete: () => bgMusic.stop(),
+    });
   }
+
+  gsap.to(hitMesh.rotation, { y: hitMesh.rotation.y + Math.PI * 2, duration: 1.6, ease: 'power2.inOut' });
+  gsap.to(hitMesh.scale, { x: 1.25, y: 1.25, z: 1.25, duration: 0.3, ease: 'power2.out' });
+
+  setTimeout(() => { window.location.href = cfg.page; }, 1600);
 }
 window.addEventListener('click', onClick);
 
-// Hover detection for labels
 function onMouseMove(event) {
-  // ignore when panel is open
-  if (panel.style.pointerEvents === 'auto') {
-    hoveredLabel = null;
-    return;
-  }
-
   mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
   mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(mouse, camera);
-  const hit = raycaster.intersectObject(cube);
-  
-  if (!hit.length) {
-    hoveredLabel = null;
-    return;
-  }
+  const hitMesh = getHitCube();
+  const newIdx = hitMesh ? hitMesh.userData.index : -1;
 
-  const h = hit[0];
-  const n = h.face.normal.clone().transformDirection(cube.matrixWorld);
-  const isFront = n.z > 0.5;
-
-  if (isFront && h.uv) {
-    const u = h.uv.x; // 0..1
-    const v = h.uv.y; // 0..1
-    const EDGE = 0.22;
-
-    // Map bands to labels (TOP, RIGHT, BOTTOM, LEFT)
-    let label = null;
-    if (v > 1 - EDGE) label = edgeLabels[0];      // TOP
-    else if (u > 1 - EDGE) label = edgeLabels[1]; // RIGHT
-    else if (v < EDGE) label = edgeLabels[2];     // BOTTOM
-    else if (u < EDGE) label = edgeLabels[3];     // LEFT
-
-    hoveredLabel = label;
-  } else {
-    hoveredLabel = null;
+  if (newIdx !== hoveredCubeIndex) {
+    if (hoveredCubeIndex !== -1) {
+      gsap.to(cubes[hoveredCubeIndex].scale, { x: 1, y: 1, z: 1, duration: 0.2, ease: 'power2.out' });
+      stopHoverSpin(hoveredCubeIndex);
+    }
+    hoveredCubeIndex = newIdx;
+    if (newIdx !== -1) {
+      gsap.to(cubes[newIdx].scale, { x: 1.12, y: 1.12, z: 1.12, duration: 0.2, ease: 'power2.out' });
+      startHoverSpin(newIdx);
+      canvas.style.cursor = 'pointer';
+    } else {
+      canvas.style.cursor = 'default';
+    }
   }
 }
 window.addEventListener('mousemove', onMouseMove);
 
-// A/B confirm/cancel
-function confirmSelection() {
-  hideHud();
-
-  // Directional spin based on edge
-  const edge = edgeFromLabel(selectedLabel);
-  spinTowardEdge(edge);
-
-  let html;
-  if (selectedLabel === 'Experience') {
-    html = buildGcExperienceScreen();
-  } else if (selectedLabel === 'About') {
-    html = buildGcAboutScreen();
-  } else if (selectedLabel === 'Projects') {
-    html = buildGcProjectsScreen();
-  } else if (selectedLabel === 'Contact') {
-    html = buildGcContactScreen();
-  } else {
-    html = `<h2>${selectedLabel}</h2><p>Coming soon.</p>`;
-  }
-
-  showPanel(html);
-
-  gsap.fromTo(
-    cube.scale,
-    { x: 1, y: 1, z: 1 },
-    { x: 1.03, y: 1.03, z: 1.03, duration: 0.2, yoyo: true, repeat: 1 }
-  );
-}
-
-function cancelSelection() {
-  hideHud();
-  selectedLabel = null;
-
-  // restore rotation and keep idle spin off
-  idleSpin = false;
-  controls.enableRotate = false;
-  gsap.to(cube.rotation, { x: savedRotation.x, y: savedRotation.y, z: savedRotation.z, duration: 0.25, ease: 'power2.out' });
-
-  hidePanel();
-}
-
-// HUD removed - clicking labels now directly opens panels
-
-// Keyboard support removed - clicking labels directly opens panels
 
 // ---------------- Animation ----------------
 function startupAnimation() {
-  cube.rotation.set(0, 0, 0);
-  camera.position.set(0, 0, 7.5);
-
-  gsap.to(camera.position, { z: 5.8, duration: 1.4, ease: 'power2.out' });
-  gsap.to(cube.rotation, {
-    x: BASE_POSE.x,
-    y: BASE_POSE.y,
-    duration: 0.8,
-    ease: 'power2.out',
+  camera.position.set(0, 0, 9);
+  cubes.forEach((mesh, i) => {
+    mesh.scale.set(0, 0, 0);
+    gsap.to(mesh.scale, {
+      x: 1, y: 1, z: 1,
+      duration: 0.7,
+      ease: 'back.out(1.4)',
+      delay: 0.2 + i * 0.12,
+    });
   });
+  gsap.to(camera.position, { z: 5.8, duration: 1.4, ease: 'power2.out' });
 }
 
 let pulseTime = 0;
 function animate() {
   requestAnimationFrame(animate);
-  
-  // Pulsing animation for labels (2 second cycle)
-  pulseTime += 0.016; // ~60fps
-  const pulseValue = (Math.sin(pulseTime * Math.PI) + 1) / 2; // 0 to 1
-  
-  // Update front texture with pulsing glow and hover state
-  const newFrontTex = frontWithAllLabels(edgeLabels, 1024, pulseValue, hoveredLabel);
-  materials[4].map = newFrontTex;
-  materials[4].emissiveMap = newFrontTex;
-  materials[4].needsUpdate = true;
-  
-  if (idleSpin) cube.rotation.y += spinSpeed; // slow idle
+
+  pulseTime += 0.016;
+  const pulseValue = (Math.sin(pulseTime * Math.PI) + 1) / 2;
+
+  cubes.forEach((mesh, i) => {
+    const { cfg } = mesh.userData;
+    const isHovered = hoveredCubeIndex === i;
+    const newTex = makeFrontTex(cfg.label, cfg.color, 512, pulseValue, isHovered);
+    const mat = allCubeMaterials[i][4]; // +Z front face
+    mat.map = newTex;
+    mat.emissiveMap = newTex;
+    mat.needsUpdate = true;
+
+    mesh.getWorldPosition(_worldPos);
+  });
+
+  // Scroll synthwave grid toward camera
+  synthGrid.position.z += 0.032;
+  if (synthGrid.position.z >= GRID_CELL) synthGrid.position.z -= GRID_CELL;
+
+  // Drift particles and wrap bounds
+  const pos = particleGeo.attributes.position.array;
+  for (let i = 0; i < PARTICLE_COUNT; i++) {
+    pos[i*3]   += pSpeeds[i*3];
+    pos[i*3+1] += pSpeeds[i*3+1];
+    pos[i*3+2] += pSpeeds[i*3+2];
+    if (pos[i*3]   >  10) pos[i*3]   = -10;
+    if (pos[i*3]   < -10) pos[i*3]   =  10;
+    if (pos[i*3+1] >   7) pos[i*3+1] =  -7;
+    if (pos[i*3+1] <  -7) pos[i*3+1] =   7;
+    if (pos[i*3+2] >   8) pos[i*3+2] =  -8;
+    if (pos[i*3+2] <  -8) pos[i*3+2] =   8;
+  }
+  particleGeo.attributes.position.needsUpdate = true;
+
+  // Pulse neon edge brightness via bloom
+  edgeMeshes.forEach((em, i) => {
+    const bright = 0.85 + pulseValue * 2.1;
+    em.material.color.copy(CUBE_BASE_COLORS[i]).multiplyScalar(bright);
+  });
+
   controls.update();
   composer.render();
 }

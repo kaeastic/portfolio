@@ -30,10 +30,10 @@ function AboutPage() {
         <div className="gc-screen">
           <div className="gc-jobs">
             <div className="gc-job">
-              <div className="title">Hi, I'm Kaeleigh Wren</div>
-              <div className="meta">CS Senior · Montana State University · Graduating December 2025</div>
+              <div className="title">Kaeleigh Wren</div>
+              <div className="meta">Montana State University · B.S. Computer Science</div>
               <p>
-                Hi, I'm Kaeleigh. I didn't start in computer science I actually began in nursing at Montana Tech and worked as a phlebotomist at St. James during the early pandemic. Somewhere between chaotic shifts and EPIC charts, I realized how much good software can simplify people's lives, and that's what pushed me to pivot into CS and attend Montana State University.
+                Hi, I'm Kae. I didn't start in computer science I actually began in nursing at Montana Tech and worked as a phlebotomist at St. James during the early pandemic. Somewhere between chaotic shifts and EPIC charts, I realized how much good software can simplify people's lives, and that's what pushed me to pivot into CS and attend Montana State University.
               </p>
 
               <p>
@@ -50,19 +50,17 @@ function AboutPage() {
               <ul>
                 <li>Full-time Software Engineering role (full-stack) working across backend, web UX, data, and deployment.</li>
                 <li>Experience designing and scaling data-driven systems and user-focused applications.</li>
-                <li>Opportunities to build creative tools at the intersection of music, audio, and technology.</li>
-                <li>A collaborative team where I can combine my computer science skills with my passion for Ableton Live, sound design, and music production.</li>
               </ul>
             </div>
 
             <div className="gc-job">
               <div className="title">Skills</div>
               <ul>
-                <li><strong>Languages:</strong> Python, C++, Java, JavaScript, HTML, CSS, SQL</li>
-                <li><strong>Frameworks & Libraries:</strong> Django, Tailwind, Unity</li>
-                <li><strong>Cloud & Deployment:</strong> AWS (ECS, ECR, EC2), Vercel, Docker, cPanel, GoDaddy</li>
-                <li><strong>Data & Visualization:</strong> Snowflake, DBeaver, Power BI</li>
-                <li><strong>Tools & Workflow:</strong> GitHub, Linux, CI/CD pipelines, Agile development</li>
+                <li><strong>Languages:</strong> Python, Java, JavaScript, HTML, CSS, SQL</li>
+                <li><strong>Frameworks & Libraries:</strong> Django, React, NestJS, GraphQL (Apollo)</li>
+                <li><strong>Cloud & Deployment:</strong> AWS (ECS, ECR, EC2), Vercel, Docker, GoDaddy, Kubernetes (Helm, ArgoCD), Gitlab CI/CD</li>
+                <li><strong>Data & Visualization:</strong> Snowflake, DBeaver, MySQL, MongoDB, Singlestore, Redis, Kafka</li>
+                <li><strong>Tools & Workflow:</strong> Gitlab, Playwright, Datadog, Agile/Scrum</li>
                 <li><strong>Creative & Audio:</strong> Ableton Live, Sound Design, Reading and working through The Audio Programming Book, Web Audio API</li>
               </ul>
             </div>

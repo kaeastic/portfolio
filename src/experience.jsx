@@ -29,6 +29,14 @@ function ExperiencePage() {
       <div className="gc-body">
         <div className="gc-screen">
           <div className="gc-jobs">
+          <div className="gc-job">
+              <div className="title">Software Engineer P10 — Adobe (Lehi, UT)</div>
+              <div className="meta">Feburary 2025 - Current</div>
+              <ul>
+                <li>Full Stack Engineer on the Workfront Reporting Team.</li>
+              </ul>
+            </div>
+
             <div className="gc-job">
               <div className="title">Software Engineer Intern — Adobe (Lehi, UT)</div>
               <div className="meta">Summer 2025</div>
