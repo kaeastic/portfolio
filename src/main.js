@@ -356,6 +356,8 @@ controls.enableDamping = true;
 controls.enableRotate = false;
 controls.enableZoom = false;
 controls.target.set(0, 0, 0);
+// Prevent OrbitControls from swallowing touch events on mobile
+controls.touches = { ONE: THREE.TOUCH.NONE, TWO: THREE.TOUCH.NONE };
 
 // ---------------- Postprocessing ----------------
 const composer = new EffectComposer(renderer);
@@ -1011,9 +1013,51 @@ function onClick(event) {
 
   setTimeout(() => { window.location.href = cfg.page; }, 1600);
 }
-window.addEventListener('click', onClick);
+// Track pointer-down position to distinguish taps from drags
+let _pdX = 0, _pdY = 0;
+
+window.addEventListener('pointerdown', (e) => {
+  _pdX = e.clientX;
+  _pdY = e.clientY;
+  // Give immediate visual hover feedback on touch
+  if (e.pointerType === 'touch') {
+    mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+    mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    raycaster.setFromCamera(mouse, camera);
+    const hitMesh = getHitCube();
+    const newIdx = hitMesh ? hitMesh.userData.index : -1;
+    if (newIdx !== hoveredCubeIndex) {
+      if (hoveredCubeIndex !== -1) {
+        gsap.to(cubes[hoveredCubeIndex].scale, { x: 1, y: 1, z: 1, duration: 0.15, ease: 'power2.out' });
+        stopHoverSpin(hoveredCubeIndex);
+      }
+      hoveredCubeIndex = newIdx;
+      if (newIdx !== -1) {
+        gsap.to(cubes[newIdx].scale, { x: 1.12, y: 1.12, z: 1.12, duration: 0.15, ease: 'power2.out' });
+        startHoverSpin(newIdx);
+      }
+    }
+  }
+});
+
+window.addEventListener('pointerup', (e) => {
+  const dx = e.clientX - _pdX;
+  const dy = e.clientY - _pdY;
+  // Only fire if pointer didn't move much (tap, not scroll/drag)
+  if (Math.sqrt(dx * dx + dy * dy) < 14) {
+    onClick(e);
+  }
+  // Clear hover state after touch lift
+  if (e.pointerType === 'touch' && hoveredCubeIndex !== -1) {
+    gsap.to(cubes[hoveredCubeIndex].scale, { x: 1, y: 1, z: 1, duration: 0.25, ease: 'power2.out' });
+    stopHoverSpin(hoveredCubeIndex);
+    hoveredCubeIndex = -1;
+  }
+});
 
 function onMouseMove(event) {
+  // Only update hover on mouse (not touch — touch uses pointerdown above)
+  if (event.pointerType === 'touch') return;
   mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
   mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(mouse, camera);
@@ -1035,7 +1079,7 @@ function onMouseMove(event) {
     }
   }
 }
-window.addEventListener('mousemove', onMouseMove);
+window.addEventListener('pointermove', onMouseMove);
 
 
 // ---------------- Animation ----------------
